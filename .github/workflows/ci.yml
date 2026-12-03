@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install tools
+        run: pip install ruff pyyaml
+
+      - name: Lint
+        run: ruff check agent.py
+
+      - name: Byte-compile
+        run: python -m py_compile agent.py
+
+      - name: Validate Kubernetes manifests parse as YAML
+        run: |
+          python - <<'PY'
+          import glob, yaml
+          files = glob.glob("k8s/**/*.yaml", recursive=True)
+          for f in files:
+              list(yaml.safe_load_all(open(f)))
+          print(f"{len(files)} manifests OK")
+          PY

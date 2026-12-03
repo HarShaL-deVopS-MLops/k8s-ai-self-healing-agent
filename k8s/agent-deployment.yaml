@@ -1,0 +1,63 @@
+# Runs the agent inside the cluster. Build and push the image first (see README).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: self-healing-agent
+  namespace: self-healing-lab
+spec:
+  replicas: 1          # keep at 1: cooldown state is in memory
+  selector:
+    matchLabels:
+      app: self-healing-agent
+  template:
+    metadata:
+      labels:
+        app: self-healing-agent
+    spec:
+      serviceAccountName: self-healing-agent
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+      containers:
+        - name: agent
+          image: ghcr.io/harshal-devops-mlops/k8s-ai-self-healing-agent:1.0.0
+          env:
+            - name: SCAN_NAMESPACE
+              value: self-healing-lab
+            - name: AUTO_REMEDIATE
+              value: "true"
+            - name: MLFLOW_TRACKING_URI
+              value: http://mlflow.example.svc:5000
+            - name: INFER_URL
+              value: http://ollama.example.svc:11434/api/chat
+            - name: INFER_MODEL
+              value: qwen3:30b-a3b-instruct-2507-q4_K_M
+            - name: SMTP_HOST
+              value: smtp.example.com
+            - name: SMTP_PORT
+              value: "465"
+            - name: SMTP_SECURITY
+              value: ssl
+            - name: SMTP_USER
+              value: your_smtp_user
+            - name: SMTP_FROM
+              value: self-healing-agent@example.com
+            - name: SMTP_TO
+              value: you@example.com
+          envFrom:
+            - secretRef:
+                name: self-healing-agent-secrets
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 512Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - {name: logs, mountPath: /app/logs}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: logs, emptyDir: {}}
+        - {name: tmp, emptyDir: {}}
